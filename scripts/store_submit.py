@@ -39,7 +39,7 @@ def token():
     return t
 
 
-def req(method, path, data=None, headers=None, timeout=120):
+def req(method, path, data=None, headers=None, timeout=120, raw=False):
     url = path if path.startswith("http") else BASE + path
     h = {"X-User-Token": token(), "User-Agent": "atvloadly-lazycat-ci"}
     if headers:
@@ -47,15 +47,19 @@ def req(method, path, data=None, headers=None, timeout=120):
     r = urllib.request.Request(url, data=data, method=method, headers=h)
     with urllib.request.urlopen(r, timeout=timeout) as resp:
         body = resp.read().decode()
-        return json.loads(body) if body else None
+        if raw:
+            return body
+        return json.loads(body) if body.strip() else None
 
 
 def copy_image(ghcr_image, platform="amd64"):
     q = urllib.parse.urlencode({"image": ghcr_image, "platform": platform})
-    req("GET", f"/app/docker/image/push/v3/copy?{q}")
+    # the copy endpoint answers with a non-JSON ack; only the HTTP status matters
+    ack = req("GET", f"/app/docker/image/push/v3/copy?{q}", raw=True)
+    print("copy ack:", ack.strip()[:200])
     deadline = time.time() + 20 * 60
     while time.time() < deadline:
-        pgs = req("GET", f"/app/docker/image/push/v3/progress?{q}")
+        pgs = req("GET", f"/app/docker/image/push/v3/progress?{q}") or {}
         if pgs.get("finished"):
             if pgs.get("errmsg"):
                 raise RuntimeError(f"copy-image failed: {pgs['errmsg']}")
