@@ -1,0 +1,153 @@
+name: build-release
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_version:
+        description: "Upstream release tag, e.g. v0.8.9"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  issues: write
+
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: ${{ inputs.upstream_version }}
+  GHCR: ghcr.io/zccrs/atvloadly-lazycat
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+      - name: Compute version and LazyCat revision
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${UPSTREAM#v}"
+          TAGS=$(gh release list --limit 200 --json tagName -q '.[].tagName' || true)
+          REV=$(TAGS="$TAGS" python3 -c 'import os,sys;sys.path.insert(0,"scripts");import automation as A;print(A.next_revision(os.environ.get("TAGS","").split(), sys.argv[1]))' "$VER")
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "rev=$REV" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER-lzc.$REV" >> "$GITHUB_OUTPUT"
+          echo "lpk_version=$VER-lzc.$REV" >> "$GITHUB_OUTPUT"
+
+      - name: Verify upstream image tag exists on Docker Hub
+        run: |
+          curl -sf "https://hub.docker.com/v2/repositories/bitxeno/atvloadly/tags/${UPSTREAM}" > /dev/null \
+            || { echo "upstream image bitxeno/atvloadly:${UPSTREAM} not found; keeping state for retry"; exit 1; }
+
+      - name: Build image (upstream + private Avahi/D-Bus)
+        run: |
+          docker build --build-arg UPSTREAM_TAG="${UPSTREAM}" \
+            -t "$GHCR:${{ steps.ver.outputs.tag }}" packaging/
+
+      - name: Smoke test (D-Bus, Avahi, homepage, scan API)
+        run: |
+          docker volume create atv-smoke-data
+          docker run -d --name smoke -p 5533:5533 \
+            -e SERVICE_PORT=5533 -e ZEROCONF_ENABLED=true -e TZ=Asia/Shanghai \
+            -v atv-smoke-data:/data "$GHCR:${{ steps.ver.outputs.tag }}"
+          ok=""
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5533/ || true)
+            case "$code" in 200|302|307) ok=1; break;; esac
+            sleep 2
+          done
+          [ -n "$ok" ] || { docker logs smoke; exit 1; }
+          echo "homepage HTTP $code"
+          docker exec smoke test -S /run/dbus/system_bus_socket
+          docker exec smoke avahi-daemon --check
+          scode=$(curl -s -o /tmp/scan.json -w '%{http_code}' http://127.0.0.1:5533/api/scan/wireless)
+          echo "/api/scan/wireless HTTP $scode"; head -c 400 /tmp/scan.json; echo
+          # endpoint must exist and answer; CI has no real Apple TV, so an empty
+          # device list is expected and MUST NOT be presented as a discovery.
+          [ "$scode" = "200" ] || [ "$scode" = "401" ] || { docker logs smoke; exit 1; }
+          docker logs smoke 2>&1 | tail -30
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image
+        run: docker push "$GHCR:${{ steps.ver.outputs.tag }}"
+
+      - name: Build LPK + SHA256SUMS + build info
+        run: |
+          mkdir -p dist
+          python scripts/build_lpk.py --version "${{ steps.ver.outputs.lpk_version }}" \
+            --image "$GHCR:${{ steps.ver.outputs.tag }}" --upstream "$UPSTREAM" --out dist
+          SIZE=$(docker image inspect --format '{{.Size}}' "$GHCR:${{ steps.ver.outputs.tag }}")
+          echo "image_size=$SIZE" >> "$GITHUB_OUTPUT"
+          {
+            echo "# Build info"
+            echo "- upstream: bitxeno/atvloadly ${UPSTREAM} (AGPL-3.0)"
+            echo "- package version: ${{ steps.ver.outputs.lpk_version }}"
+            echo "- image: $GHCR:${{ steps.ver.outputs.tag }}"
+            echo "- customization: private D-Bus + Avahi in container, ZEROCONF, host network (see packaging/)"
+            echo "- smoke tests: homepage OK, D-Bus socket OK, avahi-daemon --check OK, /api/scan/wireless OK"
+            echo "- note: CI has no real Apple TV; no device discovery is claimed"
+            echo "- built: $(date -u +%FT%TZ) by run ${{ github.run_id }}"
+          } > dist/BUILD_INFO.md
+          (cd dist && sha256sum *.lpk > SHA256SUMS)
+        id: lpk
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            --title "${{ steps.ver.outputs.tag }} (upstream ${UPSTREAM})" \
+            --notes-file dist/BUILD_INFO.md \
+            dist/*.lpk dist/SHA256SUMS dist/BUILD_INFO.md
+
+      - name: Read back release assets and verify checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/verify
+          gh release download "${{ steps.ver.outputs.tag }}" -D /tmp/verify
+          (cd /tmp/verify && sha256sum -c SHA256SUMS)
+
+      - name: Mark build success in state
+        run: |
+          python scripts/mark_state.py build --ok true --upstream "$UPSTREAM" --tag "${{ steps.ver.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git commit -m "chore(state): built ${{ steps.ver.outputs.tag }} [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
+
+      - name: Submit to LazyCat store (copy-image -> upload -> review)
+        id: store
+        env:
+          LAZYCAT_TOKEN: ${{ secrets.LAZYCAT_TOKEN }}
+        run: |
+          python scripts/store_submit.py --version "${{ steps.ver.outputs.lpk_version }}" \
+            --upstream "$UPSTREAM" --ghcr-image "$GHCR:${{ steps.ver.outputs.tag }}" \
+            --image-size "${{ steps.lpk.outputs.image_size }}"
+
+      - name: Commit submission state
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): store review ${{ steps.store.outputs.review_id }} for ${{ steps.ver.outputs.tag }} [skip ci]"
+            for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
+          fi

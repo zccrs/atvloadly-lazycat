@@ -1,0 +1,69 @@
+package: cloud.lazycat.app.atvloadly
+version: __VERSION__
+name: AtvLoadly
+description: Apple TV 应用侧载工具。支持 mDNS 自动发现和手动添加设备，浏览器上传 IPA，自动签名、推送及定期续签。
+usage: |
+  ## 添加 Apple TV
+
+  本版本在应用容器内自带 Avahi 与 D-Bus，支持通过 mDNS 自动发现同一局域网中的 Apple TV；也可以手动输入 IP 地址。
+
+  1. 打开应用，用微服账号登录
+  2. 点「添加设备」，优先使用自动发现；没有发现设备时选择「手动/Manual」并填写 Apple TV 的局域网 IP
+  3. 按提示在 Apple TV 上确认配对
+  4. 到「账号」登录 Apple ID（建议使用专用小号）
+  5. 到「首页」上传 IPA 或添加 AltStore 源，选择设备后安装
+
+  ### 环境要求
+
+  - Apple TV 必须与微服处于同一局域网，并开启开发者模式（tvOS 16+）
+  - 首次配对需要在 Apple TV 上确认
+  - 自动发现要求网络允许 mDNS 组播；AP 隔离或访客网络可能导致无法发现，此时可手动输入 IP
+  - 免费 Apple ID 的 App 每 7 天需要续签，应用支持自动续签
+
+  ### 本版改动
+
+  - 启用 ZEROCONF_ENABLED
+  - 容器内启动私有 D-Bus 与 Avahi，不依赖或修改微服宿主服务
+  - 保留 host 网络和原有数据目录，不清空配对及设置
+  - 基于上游 __UPSTREAM__，未修改上游应用源码（容器内 mDNS 定制见仓库 packaging/）
+homepage: https://github.com/bitxeno/atvloadly
+author: bitxeno
+license: AGPL-3.0
+min_os_version: "1.6.0"
+locales:
+  zh:
+    name: AtvLoadly
+    description: Apple TV 应用侧载工具，支持 mDNS 自动发现、手动添加、IPA 签名安装和自动续签。
+    usage: |
+      本版支持 mDNS 自动发现 Apple TV，也可以手动输入 IP。
+      打开应用后点「添加设备」，选择发现的设备并完成配对；未发现设备时选择「手动/Manual」输入 Apple TV 的局域网 IP。
+      然后在「账号」登录 Apple ID，到「首页」上传 IPA 或添加 AltStore 源进行安装。
+      要求 Apple TV 与微服在同一局域网并开启开发者模式。若网络开启 AP 隔离或禁用 mDNS，请使用手动 IP。
+  en:
+    name: AtvLoadly
+    description: Sideload IPA files to Apple TV with mDNS discovery, manual setup, automatic signing and re-signing.
+    usage: |
+      This package includes a private Avahi and D-Bus service, so mDNS auto-discovery is available. Manual IP setup remains supported.
+      Open Add Device, select a discovered Apple TV and confirm pairing on the TV. If discovery is unavailable because of AP isolation or blocked multicast, choose Manual and enter its LAN IP.
+      Sign in with an Apple ID, then upload an IPA or add an AltStore source to install apps.
+      The Apple TV must be on the same LAN and have Developer Mode enabled (tvOS 16+).
+application:
+  subdomain: atvloadly
+  background_task: true
+  multi_instance: false
+  upstreams:
+    - location: /
+      backend: http://172.18.0.1:5533
+      use_backend_host: false
+services:
+  atvloadly:
+    image: __IMAGE__
+    runtime: runc
+    network_mode: host
+    user: '0:0'
+    environment:
+      - TZ=Asia/Shanghai
+      - SERVICE_PORT=5533
+      - ZEROCONF_ENABLED=true
+    binds:
+      - /lzcapp/var/atvloadly:/data

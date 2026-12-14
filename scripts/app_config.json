@@ -1,0 +1,11 @@
+{
+ "app": "atvloadly",
+ "github_repo": "zccrs/atvloadly-lazycat",
+ "package": "cloud.lazycat.app.atvloadly",
+ "upstream_repo": "bitxeno/atvloadly",
+ "upstream_mode": "releases",
+ "store_submission": true,
+ "ghcr_image": "ghcr.io/zccrs/atvloadly-lazycat",
+ "lpk_format": "zip",
+ "service_port": 5533
+}

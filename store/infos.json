@@ -1,0 +1,42 @@
+[
+ {
+  "language": "zh",
+  "name": "AtvLoadly",
+  "brief": "Apple TV 应用侧载工具，网页操作，自动签名与续签",
+  "keywords": "Apple TV,侧载,IPA,签名,AltStore,tvOS,应用安装",
+  "source": "https://github.com/bitxeno/atvloadly",
+  "source_author": "bitxeno",
+  "support_pc": true,
+  "support_mobile": true,
+  "screenshot_pc_paths": [
+   "/public/bf122c76-f059-4192-8649-f1a0bd2410ed.png",
+   "/public/f364abd7-ca5f-4517-8d2c-3d760f785966.png"
+  ],
+  "screenshot_mobile_paths": [
+   "/public/f4bcc3ff-f3bf-4233-81dd-e0653e3fbc1a.png",
+   "/public/4b5a1376-538d-4c79-b7b7-c0c38e1e11f0.png",
+   "/public/fdd41fe9-08f4-4bc5-81a1-2bc42f7aeae4.png"
+  ],
+  "description": "AtvLoadly 让你在浏览器里把 IPA 安装到 Apple TV，不用 Mac、不用 Xcode。\n\n【设备发现】\n支持 mDNS 自动发现同一局域网内的 Apple TV，也保留手动输入 IP 的方式。容器内已集成并启动私有 Avahi 与 D-Bus，不依赖宿主机预装发现服务。\n\n【主要功能】\n· IPA 侧载：上传 IPA 或添加 AltStore 源，一键签名并推送到 Apple TV\n· 自动续签：免费 Apple ID 的 7 天签名到期前自动重新签名\n· 多设备管理：同时管理多台 Apple TV / iOS 设备\n· 签名方式：支持 Apple ID 登录签名，也支持导入自有 p12 证书\n· 通知推送：支持 Bark、Telegram、Webhook 通知签名与安装结果\n· 中文和英文界面，手机浏览器也能操作\n\n【使用前需要准备】\n1. Apple TV 与懒猫微服在同一个局域网，局域网允许设备间通信及 mDNS/UDP 5353 组播\n2. 在 Apple TV 上开启开发者模式（tvOS 16 及以上）\n3. 一个 Apple ID，建议使用专用小号（免费账号最多 10 个 App、同时激活 3 个）\n\n【快速上手】\n打开「添加设备」后选择自动发现的 Apple TV；若列表为空，可改用手动模式输入局域网 IP。随后按提示配对、登录 Apple ID、上传 IPA 并安装。\n\n开源项目（AGPL-3.0）：https://github.com/bitxeno/atvloadly\n本应用为社区打包，非官方发布。"
+ },
+ {
+  "language": "en",
+  "name": "AtvLoadly",
+  "brief": "Sideload IPA files to Apple TV from a web browser, with automatic signing and re-signing",
+  "keywords": "Apple TV,sideload,IPA,signing,AltStore,tvOS",
+  "source": "https://github.com/bitxeno/atvloadly",
+  "source_author": "bitxeno",
+  "support_pc": true,
+  "support_mobile": true,
+  "screenshot_pc_paths": [
+   "/public/25e46f5b-8d89-4303-9038-d7123833845d.png",
+   "/public/a17e1450-96d4-49ac-8313-fbb37de4ecd4.png"
+  ],
+  "screenshot_mobile_paths": [
+   "/public/4319036e-bdb2-441d-a9e9-e1357bef35d0.png",
+   "/public/27484ae9-6833-49cf-8981-b713b29105a4.png",
+   "/public/605ac721-42a1-4e81-ab31-261822f5db99.png"
+  ],
+  "description": "AtvLoadly lets you install IPA files on an Apple TV from a browser - no Mac or Xcode required.\n\nDEVICE DISCOVERY\nThis package supports mDNS discovery of Apple TVs on the same LAN, while retaining manual IP setup. A private Avahi daemon and D-Bus run inside the application container; no host discovery service is required.\n\nFEATURES\n- IPA sideloading: upload an IPA or add an AltStore source, then sign and push to your Apple TV\n- Auto re-signing before the 7-day free-account signature expires\n- Multi-device management for Apple TVs and iOS devices\n- Apple ID signing or your own p12 certificate\n- Bark, Telegram and Webhook notifications\n- Chinese and English web UI, also usable from a mobile browser\n\nBEFORE YOU START\nThe Apple TV and Lazycat server must be on the same LAN. The network must allow client-to-client traffic and mDNS multicast on UDP 5353. Enable Developer Mode on tvOS 16 or later. An Apple ID is required; a dedicated secondary account is recommended.\n\nQUICK START\nOpen Add Device and select a discovered Apple TV. If the list is empty, switch to Manual and enter its LAN IP. Complete pairing, sign in with your Apple ID, upload an IPA and install.\n\nOpen source (AGPL-3.0): https://github.com/bitxeno/atvloadly\nCommunity-packaged, not an official release."
+ }
+]

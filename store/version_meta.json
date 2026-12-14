@@ -1,0 +1,5 @@
+{
+ "package": "cloud.lazycat.app.atvloadly",
+ "min_os_version": "1.6.0",
+ "unsupported_platforms": []
+}
