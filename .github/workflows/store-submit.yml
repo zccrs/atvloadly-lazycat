@@ -1,0 +1,54 @@
+name: store-submit
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing GitHub release tag, e.g. v0.8.9-lzc.1 (Release must already exist)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.release_tag }}
+  GHCR: ghcr.io/zccrs/atvloadly-lazycat
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the GitHub Release exists (never submit without a successful Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$TAG" --json tagName,assets \
+            --jq '.tagName + " assets=" + (.assets | map(.name) | join(","))'
+      - name: Submit to LazyCat store (copy-image -> upload -> review)
+        id: store
+        env:
+          LAZYCAT_TOKEN: ${{ secrets.LAZYCAT_TOKEN }}
+        run: |
+          VER="${TAG#v}"                 # 0.8.9-lzc.1
+          UPSTREAM="v${VER%%-lzc.*}"     # v0.8.9
+          python scripts/store_submit.py --version "$VER" --upstream "$UPSTREAM" \
+            --ghcr-image "$GHCR:$TAG"
+      - name: Commit submission state
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): store review ${{ steps.store.outputs.review_id }} for $TAG [skip ci]"
+            for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
+          fi
