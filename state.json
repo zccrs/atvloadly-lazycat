@@ -1,9 +1,9 @@
 {
  "last_seen_upstream": "v0.9.5",
  "last_seen_at": "2026-12-26T12:01:51Z",
- "last_successful_build": "v0.9.3",
- "last_build_tag": "v0.9.3-lzc.1",
- "last_built_at": "2026-12-21T13:42:39Z",
+ "last_successful_build": "v0.9.5",
+ "last_build_tag": "v0.9.5-lzc.1",
+ "last_built_at": "2026-12-26T12:03:05Z",
  "last_successful_submission": "v0.9.3",
  "last_submission_review_id": 25857,
  "last_submitted_at": "2026-12-21T13:46:29Z",
